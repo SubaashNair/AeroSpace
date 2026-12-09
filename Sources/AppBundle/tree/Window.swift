@@ -20,7 +20,8 @@ open class Window: TreeNode, Hashable {
 
     @MainActor static func get(byId windowId: OpaqueWindowId) -> Window? { // todo make non optional
         isUnitTest
-            ? Workspace.all.flatMap { $0.allLeafWindowsRecursive }.first(where: { $0.windowId == windowId })
+            ? (Workspace.all.flatMap { $0.allLeafWindowsRecursive } + macosMinimizedWindowsContainer.children.filterIsInstance(of: Window.self))
+                .first(where: { $0.windowId == windowId })
             : MacWindow.allWindowsMap[windowId]
     }
 
@@ -86,4 +87,23 @@ extension Window {
     }
 
     func asMacWindow() -> MacWindow { self as! MacWindow }
+
+    /// Must be called after the window left the workspace (e.g. the window died or got minimized).
+    /// Keep the focus on the workspace instead of following macOS, which hands the focus off to an arbitrary window
+    @MainActor
+    func preserveFocusedWorkspace(windowLeft workspace: Workspace) {
+        let focus = globalFocus
+        if workspace == focus.workspace ||
+            workspace == prevFocusedWorkspace && prevFocusedWorkspaceDate.distance(to: .now) < 1
+        {
+            let workspaceFocus = workspace.toLiveFocus()
+            _ = setFocus(to: workspaceFocus)
+            // Guard against "Apple Reminders popup" bug: https://github.com/nikitabobko/AeroSpace/issues/201
+            if focus.windowOrNil?.app.pid != app.pid {
+                // Force focus to fix macOS annoyance with focused apps without windows.
+                //   https://github.com/nikitabobko/AeroSpace/issues/65
+                workspaceFocus.windowOrNil?.nativeFocus()
+            }
+        }
+    }
 }

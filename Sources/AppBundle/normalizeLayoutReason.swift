@@ -39,6 +39,9 @@ import Common
                     case isMacosMinimized:
                         window.layoutReason = .macos(prevParentKind: parent.kind)
                         window.bind(to: macosMinimizedWindowsContainer, adaptiveWeight: 1, index: INDEX_BIND_LAST)
+                        if parent.kind != .macosMinimizedWindowsContainer { // macos-native-minimize already moved the window out of the workspace
+                            window.preserveFocusedWorkspace(windowLeft: workspace)
+                        }
                     case isMacosWindowOfHiddenApp:
                         window.layoutReason = .macos(prevParentKind: parent.kind)
                         window.bind(to: workspace.macOsNativeHiddenAppsWindowsContainer, adaptiveWeight: WEIGHT_DOESNT_MATTER, index: INDEX_BIND_LAST)
