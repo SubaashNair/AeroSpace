@@ -75,7 +75,11 @@ open class Window: TreeNode, Hashable {
                 newY = newY.coerce(in: workspaceRect.minY ... max(workspaceRect.minY, workspaceRect.maxY - windowHeight))
 
                 setAxFrame(Point(x: newX, y: newY), nil)
-            case .macosNativeFullscreenWindow, .macosNativeHiddenAppWindow, .macosNativeMinimizedWindow,
+            case .macosNativeHiddenAppWindow:
+                // The workspace may become visible before the window is rebound to its previous parent (e.g. floating)
+                // Keep the position, so that it's restored once the app is unhidden and the window is rebound
+                return
+            case .macosNativeFullscreenWindow, .macosNativeMinimizedWindow,
                  .macosPopupWindow, .tiling, .rootTilingContainer, .shimContainerRelation: break
         }
 
