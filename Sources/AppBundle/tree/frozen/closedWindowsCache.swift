@@ -7,6 +7,10 @@ import Common
 /// becomes nil, etc.) which tricks AeroSpace into thinking that all windows were closed.
 /// That's why every time a window dies AeroSpace caches the "entire world" (unless window is already presented in the cache)
 /// so that once the screen is unlocked, AeroSpace could restore windows to where they were
+///
+/// macOS reuses window ids. When a single window dies and its id is reused for a new window, it's not a lock screen.
+/// That's why the cache is restored only if more than one window died since the world was cached.
+/// Trade-off: if only one window was open during the lock screen, it's treated as a new window after the unlock
 @MainActor private var closedWindowsCache = FrozenWorld(monitors: [], windowIds: [])
 
 struct FrozenMonitor: Sendable {
@@ -37,16 +41,18 @@ struct FrozenWorkspace: Sendable {
     }
 }
 
-@MainActor func cacheClosedWindowIfNeeded() {
+@MainActor func cacheClosedWindowIfNeeded(_ closedWindowId: OpaqueWindowId) {
     let allWs = Workspace.all
     let allWindowIds = allWs.flatMap { collectAllWindowIdsRecursive($0) }.toSet()
-    if allWindowIds.isSubset(of: closedWindowsCache.windowIds) {
-        return // already cached
+    if !allWindowIds.isSubset(of: closedWindowsCache.windowIds) { // not cached yet
+        closedWindowsCache = FrozenWorld(
+            monitors: Monitor.all.map(FrozenMonitor.init),
+            windowIds: allWindowIds,
+        )
     }
-    closedWindowsCache = FrozenWorld(
-        monitors: Monitor.all.map(FrozenMonitor.init),
-        windowIds: allWindowIds,
-    )
+    if closedWindowsCache.windowIds.contains(closedWindowId) { // Popups aren't cached
+        closedWindowsCache.closedWindowIds.insert(closedWindowId)
+    }
 }
 
 @MainActor func isInClosedWindowsCache(_ windowId: OpaqueWindowId) -> Bool {
@@ -55,6 +61,12 @@ struct FrozenWorkspace: Sendable {
 
 @MainActor func restoreClosedWindowsCacheIfNeeded(newlyDetectedWindow: Window) async throws -> Bool {
     if !isInClosedWindowsCache(newlyDetectedWindow.windowId) {
+        return false
+    }
+    if closedWindowsCache.closedWindowIds.count <= 1 {
+        // Not a lock screen. macOS reused the id of the closed window for a new window.
+        // The cache is stale because it contains the reused id
+        resetClosedWindowsCache()
         return false
     }
     let monitors = globalUnsortedMonitorInfos
