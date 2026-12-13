@@ -96,9 +96,7 @@ extension MonitorInfo {
     /// Such a window spans the whole visible rect of the monitor. Floating windows don't matter.
     @MainActor
     var doesVisibleWorkspaceCoverMonitor: Bool {
-        guard visibleWorkspace.rootTilingContainer.allLeafWindowsRecursive.count == 1 else { return false }
-        let padded = visibleRectPaddedByOuterGaps
-        return padded.topLeftCorner == visibleRect.topLeftCorner && padded.size == visibleRect.size
+        visibleWorkspace.rootTilingContainer.allLeafWindowsRecursive.count == 1
     }
 
     @MainActor func toMonitorOrRearrangeMonitors() -> Monitor {
