@@ -92,6 +92,15 @@ extension MonitorInfo {
         return monitor.getWorkspacesContainerOrCreate().getVisibleWorkspaceOrCreate(parent: monitor)
     }
 
+    /// True if the visible workspace consists of a single tiling window and the monitor has no outer gaps.
+    /// Such a window spans the whole visible rect of the monitor. Floating windows don't matter.
+    @MainActor
+    var doesVisibleWorkspaceCoverMonitor: Bool {
+        guard visibleWorkspace.rootTilingContainer.allLeafWindowsRecursive.count == 1 else { return false }
+        let padded = visibleRectPaddedByOuterGaps
+        return padded.topLeftCorner == visibleRect.topLeftCorner && padded.size == visibleRect.size
+    }
+
     @MainActor func toMonitorOrRearrangeMonitors() -> Monitor {
         if let existing = pointToMonitor[rect.topLeftCorner] {
             return existing
@@ -110,6 +119,15 @@ extension MonitorInfo {
     @MainActor func bindWorkspace(_ workspace: Workspace) -> Bool {
         return toMonitorOrRearrangeMonitors().getWorkspacesContainerOrCreate().bindWorkspace(workspace)
     }
+}
+
+/// hideInCorner on a window that is already in the corner only puts it to the same corner again.
+/// Skip that while the monitor is covered: even if an app moved the window out of the corner on this monitor,
+/// the covering window still hides it. Windows that aren't hidden yet (e.g. just moved from another workspace)
+/// are always hidden.
+@MainActor
+func canSkipHidingInCorner(_ window: Window, isMonitorCovered: Bool) -> Bool {
+    isMonitorCovered && window.isHiddenInCorner
 }
 
 @MainActor func gcMonitors() {

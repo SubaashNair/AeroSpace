@@ -200,7 +200,9 @@ private func layoutWorkspaces() async throws {
         guard let monitorInfo = workspace.nodeMonitorInfo else { continue }
 
         let corner = monitorToOptimalHideCorner[monitorInfo.rect.topLeftCorner] ?? .bottomRightCorner
+        let isMonitorCovered = monitorInfo.doesVisibleWorkspaceCoverMonitor
         for window in workspace.allLeafWindowsRecursive {
+            if canSkipHidingInCorner(window, isMonitorCovered: isMonitorCovered) { continue }
             try await (window as! MacWindow).hideInCorner(corner) // todo as!
         }
     }
