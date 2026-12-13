@@ -17,6 +17,7 @@ import Common
 /// A window that can't be focused yet isn't remembered, so that the next refresh session retries.
 /// Separate from updateFocusCache because TestWindow isn't backed by MacApp
 @MainActor func followNativeFocus(_ nativeFocused: Window?) {
+    if nativeFocused?.windowId == lastKnownNativeFocusedWindowId { return }
     let liveFocus = nativeFocused?.toLiveFocusOrNil()
     // The window isn't in any workspace yet. E.g. the window is restored from the Dock, but it's still in
     // macosMinimizedWindowsContainer until normalizeLayoutReason
@@ -24,7 +25,6 @@ import Common
         lastKnownNativeFocusedWindowId = nil
         return
     }
-    if nativeFocused?.windowId == lastKnownNativeFocusedWindowId { return }
     if let liveFocus {
         _ = setFocus(to: liveFocus)
     }
