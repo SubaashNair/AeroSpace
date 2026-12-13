@@ -127,7 +127,7 @@ extension MonitorInfo {
 /// are always hidden.
 @MainActor
 func canSkipHidingInCorner(_ window: Window, isMonitorCovered: Bool) -> Bool {
-    isMonitorCovered && window.isHiddenInCorner
+    isMonitorCovered
 }
 
 @MainActor func gcMonitors() {
